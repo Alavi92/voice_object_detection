@@ -1,135 +1,99 @@
 # Speech to Segmentation
 
-A small experimental pipeline that connects voice input to computer vision: say the
-name of an object, and the project finds it in a photo.
+Ask “Show me the people and buses” to see labeled boxes, confidence scores and
+counts on a photo. Try the sample photos or upload your own. The Streamlit app
+uses YOLOv8 for objects, MediaPipe for faces and hands, and Vosk for optional English voice input.
+It draws bounding boxes and does not generate pixel masks.
 
-The idea: **record** a short audio clip → **transcribe** it to text locally → use that
-text as a query to **detect objects** in an image.
+## Quick start
 
-Use [app.py](app.py) to record speech, transcribe it with Vosk and highlight matching
-objects with YOLOv8. The app draws bounding boxes. It does not generate pixel masks.
-
-## How the standalone scripts work
-
-```
-record.py            transcribe.py              objectdetection.py
-  mic audio   --->      output.wav      --->        transcript.txt
-                    (Vosk speech-to-text)                  |
-                                                            v
-                                            pic1.jpg  --->  YOLOv8 detection  --->  annotated image window
-```
-
-1. [record.py](record.py) records 3 seconds of audio from your default microphone and
-   saves it as `output.wav` (mono, 16-bit PCM, 44.1kHz).
-2. [transcribe.py](transcribe.py) runs that WAV file through a local
-   [Vosk](https://alphacephei.com/vosk/) speech-recognition model and writes the
-   recognized text to `transcript.txt`.
-3. [objectdetection.py](objectdetection.py) reads `transcript.txt`, loads
-   [pic1.jpg](pic1.jpg), runs it through a YOLOv8 (`yolov8n.pt`) object-detection model,
-   and opens a window showing the detections.
-
-## Installation
-
-Install [uv](https://docs.astral.sh/uv/) and run this from the project root.
+Install [uv](https://docs.astral.sh/uv/) and run these commands from the project root.
 
 ```bash
-uv sync
+uv sync --locked
+uv run --no-sync streamlit run app.py
 ```
 
-The project pins Python 3.11 in `.python-version`. uv installs the interpreter if
-needed and uses `uv.lock` to install dependencies. Linux uses CPU builds of PyTorch
-and torchvision. No API key is required.
+Run `uv sync --locked` again after dependency changes. The Linux MediaPipe
+0.10.31 wheel has inconsistent platform tags. `uv pip check` can flag it even
+when inference works. Using `--no-sync` after setup avoids reinstalling it on
+each launch.
 
-The web app supports browser recording on localhost. The optional three-second
-local recorder and `record.py` require a microphone and PortAudio. On Ubuntu
-the PortAudio runtime package is `libportaudio2`.
+You can start with typed searches immediately. To enable speech recognition, download the
+[small US English Vosk model](https://alphacephei.com/vosk/models/vosk-model-small-en-us-0.15.zip)
+and extract it under `models/`. Check that
+`models/vosk-model-small-en-us-0.15/am/final.mdl` exists, then reload the page.
 
-### Local files
+Ultralytics downloads `yolov8n.pt` on first detection. For offline use, place
+the weights in the project root ahead of time. No API key is needed. The project
+uses Python 3.11 and installs CPU builds of PyTorch on Linux.
 
-Git excludes the photo and model files. After cloning, set them up in the project
-root before running the app.
+## Find an object
 
-1. Save a photo of your choice as `pic1.jpg`.
-2. Download [the small US English Vosk model](https://alphacephei.com/vosk/models/vosk-model-small-en-us-0.15.zip)
-   and extract it under `models/`. Check that
-   `models/vosk-model-small-en-us-0.15/am/final.mdl` exists.
-3. Ultralytics downloads `yolov8n.pt` on first detection if it is missing. For
-   offline use, place the weights in the project root ahead of time.
+1. Open the local Streamlit URL. Keep the random photo, select **Next photo**,
+   or upload a JPEG, PNG or WebP (up to 10 MB and 32 megapixels).
+2. Type a request and press Enter, or choose **Voice** when available and record
+   a short phrase in the browser.
+3. Try “Find the bus” on the street photo or “Show me the ties” on the soccer
+   photo. The app lists detected labels so you can refine your request.
+4. Choose **Save highlighted photo** for a PNG at preview resolution.
+   **Next photo** clears the search and returns to the local photo collection.
 
-## Running it
+Search supports multiple labels, common plurals and a small set of synonyms.
+For example, “sofa” matches “couch”. The app matches words against the supported
+categories. It cannot filter by attributes, location or negation, so “red car”
+will highlight all detected cars. Predictions can be wrong.
 
-### Option A: Web UI (recommended)
+## Faces and hands
 
-A minimal [Streamlit](https://streamlit.io/) UI ([app.py](app.py)) wires all three stages
-together on one page.
+On the soccer photo, try **“Show me the faces and hands”** or **“Find the
+hands and ties”**. The app searches for each requested body part independently
+of whole-person detections. Face boxes show a confidence score. Hand boxes
+enclose the detected hand landmarks, with no percentage because the model's
+classification score describes left versus right.
+
+On first use the app downloads only the requested MediaPipe models from Google.
+It checks each file and saves it in `models/` for offline use. For manual setup,
+download [blaze_face_short_range.tflite](https://storage.googleapis.com/mediapipe-models/face_detector/blaze_face_short_range/float16/1/blaze_face_short_range.tflite)
+and [hand_landmarker.task](https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task)
+into that directory. Your images stay with the Streamlit process.
+
+Small, blurred or hidden faces and hands may be missed. Other individual body
+parts and left/right filtering are unsupported.
+
+## Photos and recordings
+
+The app picks from the two examples bundled with Ultralytics and any local
+`pic1.jpg` or photos directly inside `images/` (JPEG, PNG or WebP). Add photos
+and reload the page to expand the selection. Git ignores these local inputs.
+
+The browser sends uploads and recordings to the Streamlit process. Run locally
+to keep them on your computer. The web app processes them in memory. Detected
+boxes are reused for the current photo in each session. Anyone with access to
+a hosted app could see its local photo collection, so keep private images out
+of a shared deployment.
+
+For an optional three-second recorder on the host computer, set
+`ENABLE_LOCAL_MIC=1` before starting Streamlit locally. This requires PortAudio.
+Leave it disabled on shared servers.
+
+## Standalone scripts
+
+For the separate desktop workflow, save a photo as `pic1.jpg` and install the
+models above. The recorder requires PortAudio (`libportaudio2` on Ubuntu).
+The viewer requires a graphical desktop.
 
 ```bash
-uv run streamlit run app.py
+uv run --no-sync python record.py           # Record three seconds to output.wav
+uv run --no-sync python transcribe.py       # Write the recognized words to transcript.txt
+uv run --no-sync python objectdetection.py  # Show all detections in pic1.jpg
 ```
 
-Open the local URL and allow microphone access. Start a browser recording, say
-one object label such as "chair", then stop. If a local microphone is available,
-you can also use the three-second recording button. The app compares the full
-transcript to each class name, ignoring capitalization. "Find a chair" will
-not match "chair".
+The desktop viewer prints the transcript and displays every detection. Use
+the web app for random photos and voice filtering.
 
-The page shows the following results when speech is recognized.
+## Tests
 
-- a playback widget for what was recorded,
-- the transcribed text,
-- `pic1.jpg` annotated with a green box around every detection matching the transcribed
-  word (or, if nothing matched, all detections as a fallback).
-
-Unlike `objectdetection.py`, the UI actually filters detections down to the word you
-said.
-
-### Option B: Individual scripts
-
-Run each stage from the project root, in order:
-
-```bash
-# 1. Record ~3 seconds of audio from your microphone
-uv run python record.py
-
-# 2. Transcribe the recording to transcript.txt
-uv run python transcribe.py
-
-# 3. Detect objects in pic1.jpg and display the result
-uv run python objectdetection.py
-```
-
-### Interacting with each step
-
-- **`record.py`** — no interaction; it starts recording immediately when run and stops
-  automatically after 3 seconds. Speak the object name (e.g. "chair", "cell phone", "cup")
-  during that window. To change the recording length, edit the `seconds` variable in
-  the script.
-- **`transcribe.py`** — no interaction; it prints `Loading model...` /
-  `Transcribing...`, then prints the recognized transcript to the console and saves it
-  to `transcript.txt`.
-- **`objectdetection.py`** — prints the target object it read from `transcript.txt`,
-  then opens an OpenCV window titled **"Detection"** showing `pic1.jpg` with all
-  detected objects boxed and labeled. Press any key with that window focused to close
-  it and end the script.
-
-To try it on your own photo, replace `pic1.jpg` with another image (or edit
-`image_path` in `objectdetection.py`).
-
-## Project structure
-
-```
-app.py                     # Streamlit UI: record -> transcribe -> detect in one page
-record.py                  # microphone -> output.wav
-transcribe.py               # output.wav -> transcript.txt (Vosk)
-objectdetection.py           # transcript.txt + pic1.jpg -> annotated detection window (YOLOv8)
-models/vosk-model-small-en-us-0.15/   # local Vosk speech model
-yolov8n.pt                   # local YOLOv8 detection weights
-pic1.jpg                     # local input photo
-output.wav, transcript.txt   # generated by the standalone scripts
-```
-
-## Known limitations
-
-- The app requires an exact class name and only recognizes categories supported by YOLOv8.
-- The standalone detection script prints the transcript and displays all detections.
-  Use the Streamlit app to highlight only the matching objects.
+Run `uv run --no-sync python -m unittest discover -s tests` to check photo selection,
+uploads and query matching without a microphone. The soccer photo detection test
+runs when both MediaPipe models are present.

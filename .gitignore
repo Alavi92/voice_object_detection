@@ -21,3 +21,6 @@ openai_api_key.txt
 /models/
 /yolov8n.pt
 /runs/
+
+# Personal photos used by the web app
+/images/
