@@ -1,0 +1,26 @@
+[project]
+name = "speechtosegment"
+version = "0.1.0"
+description = "Find objects in a photo using spoken English and local models"
+authors = [{ name = "Niloufar" }]
+requires-python = ">=3.11,<3.13"
+dependencies = [
+    "numpy>=1.26,<2",
+    "opencv-python>=4.8,<4.12",
+    "scipy>=1.11,<2",
+    "sounddevice>=0.5.3,<0.6",
+    "streamlit>=1.59.2,<2",
+    "torch>=2.2,<3",
+    "torchvision",
+    "ultralytics>=8.3.40,<9",
+    "vosk>=0.3.45,<0.4",
+]
+
+[tool.uv.sources]
+torch = [{ index = "pytorch-cpu", marker = "sys_platform == 'linux'" }]
+torchvision = [{ index = "pytorch-cpu", marker = "sys_platform == 'linux'" }]
+
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true

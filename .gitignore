@@ -1,1 +1,23 @@
-README2.md
+# Python environment and caches
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+
+# Local credentials
+.env
+.env.*
+!.env.example
+.streamlit/secrets.toml
+openai_api_key.txt
+
+# Recordings, transcripts and local input photo
+/output.wav
+/transcript.txt
+/pic1.jpg
+
+# Downloaded models and detection output
+/models/
+/yolov8n.pt
+/runs/
